@@ -1,0 +1,2313 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+
+<title>UDMF WAD Thing Editor</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    color: #e8edf5;
+    background: #11151b;
+    font: 14px Arial, sans-serif;
+}
+
+header,
+.toolbar {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+
+    padding: 10px;
+
+    background: #1a2029;
+    border-bottom: 1px solid #394657;
+}
+
+button,
+input,
+select {
+    padding: 7px;
+
+    color: #e8edf5;
+    background: #252e3a;
+
+    border: 1px solid #46556a;
+    border-radius: 4px;
+}
+
+button {
+    cursor: pointer;
+}
+
+button:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+#replaceCapture {
+    border-color: #ca9138;
+    color: #ffe0a8;
+}
+
+#status {
+    margin-left: auto;
+    color: #aab5c5;
+}
+
+.layout {
+    display: grid;
+    grid-template-columns: minmax(500px, 1fr) 450px;
+
+    height: calc(100vh - 62px);
+}
+
+.left {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.canvasBox {
+    position: relative;
+    flex: 1;
+    min-height: 350px;
+}
+
+canvas {
+    display: block;
+
+    width: 100%;
+    height: 100%;
+
+    background: #0b1016;
+}
+
+.help {
+    position: absolute;
+    left: 10px;
+    bottom: 8px;
+
+    color: #9aa9ba;
+    pointer-events: none;
+}
+
+.right {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+
+    border-left: 1px solid #394657;
+}
+
+.editor {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 7px;
+
+    padding: 10px;
+}
+
+.editor label {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+
+    color: #aab5c5;
+}
+
+.editor input {
+    width: 100%;
+}
+
+.tableBox {
+    flex: 1;
+    overflow: auto;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    white-space: nowrap;
+}
+
+th,
+td {
+    padding: 6px;
+
+    text-align: right;
+    border-bottom: 1px solid #293340;
+}
+
+th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+
+    background: #1a2029;
+}
+
+th:nth-child(2),
+td:nth-child(2) {
+    text-align: left;
+}
+
+tr {
+    cursor: pointer;
+}
+
+tr:hover {
+    background: #263343;
+}
+
+tr.selected {
+    background: #164261;
+}
+
+@media (max-width: 900px) {
+    .layout {
+        display: block;
+        height: auto;
+    }
+
+    .canvasBox {
+        height: 55vh;
+    }
+
+    .right {
+        height: 65vh;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <input
+        id="wadFile"
+        type="file"
+        accept=".wad"
+    >
+
+    <button id="saveWad" disabled>
+        Сохранить WAD
+    </button>
+
+    <button id="exportThings" disabled>
+        Экспорт сущностей
+    </button>
+
+    <button id="importThings" disabled>
+        Импорт сущностей
+    </button>
+
+    <button id="replaceCapture" disabled>
+        Заменить сущности захвата
+    </button>
+
+    <input
+        id="importFile"
+        type="file"
+        accept=".txt,.json"
+        hidden
+    >
+
+    <span id="status">
+        Откройте UDMF WAD
+    </span>
+</header>
+
+<div class="layout">
+
+<section class="left">
+
+    <div class="toolbar">
+
+        <label>
+            Карта
+
+            <select
+                id="mapSelect"
+                disabled
+            ></select>
+        </label>
+
+        <label>
+            Фильтр
+
+            <input
+                id="filter"
+                placeholder="Type, TID или индекс"
+            >
+        </label>
+
+        <button id="fit" disabled>
+            Вписать
+        </button>
+
+        <button id="add" disabled>
+            Добавить
+        </button>
+
+        <button id="remove" disabled>
+            Удалить
+        </button>
+
+    </div>
+
+    <div class="canvasBox">
+
+        <canvas id="canvas"></canvas>
+
+        <div class="help">
+            Перетащи точку мышью · колесо изменяет масштаб
+        </div>
+
+    </div>
+
+</section>
+
+<aside class="right">
+
+<div class="editor" id="editor">
+
+    <label>
+        Индекс
+        <input data-key="index" readonly>
+    </label>
+
+    <label>
+        Type
+        <input data-key="type" type="number">
+    </label>
+
+    <label>
+        TID / id
+        <input data-key="id" type="number">
+    </label>
+
+    <label>
+        Angle
+        <input data-key="angle" type="number">
+    </label>
+
+    <label>
+        X
+        <input data-key="x" type="number" step="any">
+    </label>
+
+    <label>
+        Y
+        <input data-key="y" type="number" step="any">
+    </label>
+
+    <label>
+        Z
+        <input data-key="z" type="number" step="any">
+    </label>
+
+    <label>
+        Special
+        <input data-key="special" type="number">
+    </label>
+
+    <label>
+        Arg 0
+        <input data-key="arg0" type="number">
+    </label>
+
+    <label>
+        Arg 1
+        <input data-key="arg1" type="number">
+    </label>
+
+    <label>
+        Arg 2
+        <input data-key="arg2" type="number">
+    </label>
+
+    <label>
+        Arg 3
+        <input data-key="arg3" type="number">
+    </label>
+
+    <label>
+        Arg 4
+        <input data-key="arg4" type="number">
+    </label>
+
+</div>
+
+<div class="tableBox">
+
+<table>
+<thead>
+<tr>
+    <th>#</th>
+    <th>Type</th>
+    <th>TID</th>
+    <th>X</th>
+    <th>Y</th>
+    <th>Z</th>
+</tr>
+</thead>
+
+<tbody id="list"></tbody>
+</table>
+
+</div>
+
+</aside>
+</div>
+
+<script>
+"use strict";
+
+const $ = id =>
+    document.getElementById(id);
+
+const ui = {
+    wadFile: $("wadFile"),
+    save: $("saveWad"),
+    export: $("exportThings"),
+    import: $("importThings"),
+    replaceCapture: $("replaceCapture"),
+    importFile: $("importFile"),
+
+    status: $("status"),
+    maps: $("mapSelect"),
+    filter: $("filter"),
+
+    fit: $("fit"),
+    add: $("add"),
+    remove: $("remove"),
+
+    canvas: $("canvas"),
+    editor: $("editor"),
+    list: $("list")
+};
+
+const actorNames = {
+    1: "Player 1 Start",
+    2: "Player 2 Start",
+    3: "Player 3 Start",
+    4: "Player 4 Start",
+
+    14: "Teleport Destination",
+    9024: "PatrolPoint",
+
+    17010: "MTAllyTrooper",
+    17011: "MTAllyPigcop",
+
+    17020: "MTEnemyTrooper",
+    17021: "MTEnemyPigcop",
+
+    17030: "OLD MTControlPoint",
+    17031: "OLD MTDestructibleObjective",
+    17032: "OLD MTFinalControlPoint",
+
+    17033: "MTAssaultTimer",
+
+    17034: "MTContestedControlPoint",
+    17035: "MTContestedFinalControlPoint",
+
+    17040: "MTAllyTrooper2",
+    17041: "MTAllyPigcop2",
+    17042: "MTEnemyTrooper2",
+    17043: "MTEnemyPigcop2",
+
+    17050: "MTAllyTrooper3",
+    17051: "MTAllyPigcop3",
+    17052: "MTEnemyTrooper3",
+    17053: "MTEnemyPigcop3"
+};
+
+let wad = null;
+let currentMap = null;
+let selectedIndex = -1;
+let draggingThing = false;
+
+let mapView = {
+    scale: 1,
+    offsetX: 0,
+    offsetY: 0
+};
+
+const encoder = new TextEncoder();
+const decoder = new TextDecoder("windows-1252");
+
+
+// ============================================================
+// БАЗОВЫЕ ДАННЫЕ СУЩНОСТИ
+// ============================================================
+
+function createEmptyThing() {
+    return {
+        index: 0,
+
+        id: 0,
+
+        x: 0,
+        y: 0,
+        z: 0,
+
+        angle: 0,
+        type: 1,
+        special: 0,
+
+        arg0: 0,
+        arg1: 0,
+        arg2: 0,
+        arg3: 0,
+        arg4: 0,
+
+        properties: {
+            skill1: true,
+            skill2: true,
+            skill3: true,
+            skill4: true,
+            skill5: true,
+
+            single: true,
+            coop: true
+        }
+    };
+}
+
+
+// ============================================================
+// ЧТЕНИЕ WAD
+// ============================================================
+
+function readLumpName(bytes, offset) {
+    let result = "";
+
+    for (let index = 0; index < 8; index++) {
+        const value =
+            bytes[offset + index];
+
+        if (!value)
+            break;
+
+        result +=
+            String.fromCharCode(value);
+    }
+
+    return result.toUpperCase();
+}
+
+function parseWad(buffer, fileName) {
+    const dataView =
+        new DataView(buffer);
+
+    const bytes =
+        new Uint8Array(buffer);
+
+    const magic =
+        String.fromCharCode(
+            bytes[0],
+            bytes[1],
+            bytes[2],
+            bytes[3]
+        );
+
+    if (
+        magic !== "IWAD" &&
+        magic !== "PWAD"
+    ) {
+        throw new Error(
+            "Файл не является WAD"
+        );
+    }
+
+    const lumpCount =
+        dataView.getInt32(4, true);
+
+    const directoryOffset =
+        dataView.getInt32(8, true);
+
+    if (
+        lumpCount < 0 ||
+        directoryOffset < 12 ||
+        directoryOffset +
+            lumpCount * 16 >
+            buffer.byteLength
+    ) {
+        throw new Error(
+            "Повреждён каталог WAD"
+        );
+    }
+
+    const lumps = [];
+
+    for (
+        let index = 0;
+        index < lumpCount;
+        index++
+    ) {
+        const entry =
+            directoryOffset +
+            index * 16;
+
+        const lumpOffset =
+            dataView.getInt32(
+                entry,
+                true
+            );
+
+        const lumpSize =
+            dataView.getInt32(
+                entry + 4,
+                true
+            );
+
+        const lumpName =
+            readLumpName(
+                bytes,
+                entry + 8
+            );
+
+        if (
+            lumpOffset < 0 ||
+            lumpSize < 0 ||
+            lumpOffset + lumpSize >
+                buffer.byteLength
+        ) {
+            throw new Error(
+                "Повреждён lump " +
+                lumpName
+            );
+        }
+
+        lumps.push({
+            name: lumpName,
+
+            data: bytes.slice(
+                lumpOffset,
+                lumpOffset + lumpSize
+            )
+        });
+    }
+
+    const maps = [];
+
+    for (
+        let index = 0;
+        index < lumps.length;
+        index++
+    ) {
+        if (
+            lumps[index].name ===
+                "TEXTMAP" &&
+            index > 0
+        ) {
+            maps.push(
+                parseUdmfMap(
+                    lumps[index - 1].name,
+                    index,
+                    lumps[index]
+                )
+            );
+        }
+    }
+
+    if (!maps.length) {
+        throw new Error(
+            "UDMF-карты с TEXTMAP не найдены"
+        );
+    }
+
+    return {
+        magic,
+        fileName,
+        lumps,
+        maps
+    };
+}
+
+
+// ============================================================
+// ПОИСК UDMF THING-БЛОКОВ
+// ============================================================
+
+function findThingBlocks(text) {
+    const blocks = [];
+
+    /*
+     * Поддерживает:
+     *
+     * thing
+     * {
+     *
+     * thing // 42
+     * {
+     *
+     * thing /* комментарий * /
+     * {
+     */
+    const startPattern =
+        /\bthing\b(?:\s|\/\/[^\r\n]*(?:\r?\n|$)|\/\*[\s\S]*?\*\/)*\{/ig;
+
+    let match;
+
+    while (
+        (match = startPattern.exec(text))
+    ) {
+        const bodyStart =
+            startPattern.lastIndex;
+
+        let position = bodyStart;
+        let depth = 1;
+
+        let quote = "";
+        let lineComment = false;
+        let blockComment = false;
+
+        while (
+            position < text.length &&
+            depth > 0
+        ) {
+            const character =
+                text[position];
+
+            const nextCharacter =
+                text[position + 1];
+
+            if (lineComment) {
+                if (
+                    character === "\n" ||
+                    character === "\r"
+                ) {
+                    lineComment = false;
+                }
+
+                position++;
+                continue;
+            }
+
+            if (blockComment) {
+                if (
+                    character === "*" &&
+                    nextCharacter === "/"
+                ) {
+                    blockComment = false;
+                    position += 2;
+                } else {
+                    position++;
+                }
+
+                continue;
+            }
+
+            if (quote) {
+                if (character === "\\") {
+                    position += 2;
+                    continue;
+                }
+
+                if (character === quote)
+                    quote = "";
+
+                position++;
+                continue;
+            }
+
+            if (
+                character === "/" &&
+                nextCharacter === "/"
+            ) {
+                lineComment = true;
+                position += 2;
+                continue;
+            }
+
+            if (
+                character === "/" &&
+                nextCharacter === "*"
+            ) {
+                blockComment = true;
+                position += 2;
+                continue;
+            }
+
+            if (
+                character === '"' ||
+                character === "'"
+            ) {
+                quote = character;
+            } else if (character === "{") {
+                depth++;
+            } else if (character === "}") {
+                depth--;
+            }
+
+            position++;
+        }
+
+        if (depth === 0) {
+            blocks.push({
+                start: match.index,
+                end: position,
+
+                body: text.slice(
+                    bodyStart,
+                    position - 1
+                )
+            });
+
+            startPattern.lastIndex =
+                position;
+        }
+    }
+
+    return blocks;
+}
+
+
+// ============================================================
+// РАЗБОР UDMF
+// ============================================================
+
+function parseUdmfValue(value) {
+    value = value.trim();
+
+    if (
+        value.startsWith('"') &&
+        value.endsWith('"')
+    ) {
+        return value.slice(1, -1);
+    }
+
+    if (/^true$/i.test(value))
+        return true;
+
+    if (/^false$/i.test(value))
+        return false;
+
+    const number =
+        Number(value);
+
+    if (Number.isFinite(number))
+        return number;
+
+    return value;
+}
+
+function parseUdmfProperties(body) {
+    const properties = {};
+
+    const pattern =
+        /\b([A-Za-z_]\w*)\s*=\s*([^;]+);/g;
+
+    let match;
+
+    while ((match = pattern.exec(body))) {
+        properties[
+            match[1].toLowerCase()
+        ] =
+            parseUdmfValue(match[2]);
+    }
+
+    return properties;
+}
+
+function parseUdmfMap(
+    name,
+    lumpIndex,
+    lump
+) {
+    const text =
+        decoder.decode(lump.data);
+
+    const blocks =
+        findThingBlocks(text);
+
+    const things =
+        blocks.map(
+            (block, index) => {
+                const properties =
+                    parseUdmfProperties(
+                        block.body
+                    );
+
+                const thing =
+                    createEmptyThing();
+
+                thing.index = index;
+                thing.properties =
+                    properties;
+
+                const numericNames = [
+                    "id",
+
+                    "x",
+                    "y",
+                    "z",
+
+                    "angle",
+                    "type",
+                    "special",
+
+                    "arg0",
+                    "arg1",
+                    "arg2",
+                    "arg3",
+                    "arg4"
+                ];
+
+                for (
+                    const name
+                    of numericNames
+                ) {
+                    if (
+                        properties[name] !==
+                        undefined
+                    ) {
+                        thing[name] =
+                            Number(
+                                properties[name]
+                            ) || 0;
+                    }
+                }
+
+                return thing;
+            }
+        );
+
+    return {
+        name,
+        format: "udmf",
+        lumpIndex,
+        originalText: text,
+        things
+    };
+}
+
+
+// ============================================================
+// СОХРАНЕНИЕ UDMF
+// ============================================================
+
+function formatUdmfValue(value) {
+    if (typeof value === "boolean") {
+        return value
+            ? "true"
+            : "false";
+    }
+
+    if (typeof value === "number")
+        return String(value);
+
+    return JSON.stringify(
+        String(value)
+    );
+}
+
+function synchronizeThingProperties(thing) {
+    if (!thing.properties)
+        thing.properties = {};
+
+    const properties =
+        thing.properties;
+
+    properties.x = thing.x;
+    properties.y = thing.y;
+    properties.type = thing.type;
+
+    /*
+     * Не записываем нулевые необязательные
+     * параметры, если их раньше не было.
+     */
+    const optional = [
+        "id",
+        "z",
+        "angle",
+        "special",
+
+        "arg0",
+        "arg1",
+        "arg2",
+        "arg3",
+        "arg4"
+    ];
+
+    for (
+        const name of optional
+    ) {
+        if (
+            thing[name] !== 0 ||
+            properties[name] !== undefined
+        ) {
+            properties[name] =
+                thing[name];
+        } else {
+            delete properties[name];
+        }
+    }
+}
+
+function encodeUdmfMap(map) {
+    let text =
+        map.originalText;
+
+    const oldBlocks =
+        findThingBlocks(text);
+
+    /*
+     * Удаляем старые сущности с конца.
+     * Геометрию не изменяем.
+     */
+    for (
+        let index =
+            oldBlocks.length - 1;
+
+        index >= 0;
+        index--
+    ) {
+        const block =
+            oldBlocks[index];
+
+        text =
+            text.slice(0, block.start) +
+            text.slice(block.end);
+    }
+
+    const newBlocks =
+        map.things.map(thing => {
+            synchronizeThingProperties(
+                thing
+            );
+
+            const lines =
+                Object.entries(
+                    thing.properties
+                ).map(
+                    ([name, value]) =>
+                        "    " +
+                        name +
+                        " = " +
+                        formatUdmfValue(value) +
+                        ";"
+                );
+
+            return (
+                "\nthing\n{\n" +
+                lines.join("\n") +
+                "\n}\n"
+            );
+        });
+
+    return encoder.encode(
+        text.trimEnd() +
+        "\n" +
+        newBlocks.join("")
+    );
+}
+
+
+// ============================================================
+// ПЕРЕСБОРКА WAD
+// ============================================================
+
+function rebuildWad() {
+    for (const map of wad.maps) {
+        wad.lumps[
+            map.lumpIndex
+        ].data =
+            encodeUdmfMap(map);
+    }
+
+    const dataSize =
+        wad.lumps.reduce(
+            (sum, lump) =>
+                sum + lump.data.length,
+            12
+        );
+
+    const directoryOffset =
+        dataSize;
+
+    const output =
+        new Uint8Array(
+            dataSize +
+            wad.lumps.length * 16
+        );
+
+    const dataView =
+        new DataView(
+            output.buffer
+        );
+
+    for (let index = 0; index < 4; index++) {
+        output[index] =
+            wad.magic.charCodeAt(index);
+    }
+
+    dataView.setInt32(
+        4,
+        wad.lumps.length,
+        true
+    );
+
+    dataView.setInt32(
+        8,
+        directoryOffset,
+        true
+    );
+
+    let position = 12;
+
+    wad.lumps.forEach(
+        (lump, index) => {
+            const lumpOffset =
+                position;
+
+            output.set(
+                lump.data,
+                position
+            );
+
+            position +=
+                lump.data.length;
+
+            const entry =
+                directoryOffset +
+                index * 16;
+
+            dataView.setInt32(
+                entry,
+                lumpOffset,
+                true
+            );
+
+            dataView.setInt32(
+                entry + 4,
+                lump.data.length,
+                true
+            );
+
+            for (
+                let character = 0;
+                character < 8;
+                character++
+            ) {
+                output[
+                    entry +
+                    8 +
+                    character
+                ] =
+                    character <
+                    lump.name.length
+                        ? lump.name
+                            .charCodeAt(character)
+                        : 0;
+            }
+        }
+    );
+
+    return output;
+}
+
+
+// ============================================================
+// ЗАГРУЗКА ФАЙЛА БРАУЗЕРОМ
+// ============================================================
+
+function download(
+    data,
+    fileName,
+    mimeType
+) {
+    const blob =
+        new Blob(
+            [data],
+            { type: mimeType }
+        );
+
+    const link =
+        document.createElement("a");
+
+    link.href =
+        URL.createObjectURL(blob);
+
+    link.download =
+        fileName;
+
+    link.click();
+
+    setTimeout(
+        () =>
+            URL.revokeObjectURL(
+                link.href
+            ),
+        1000
+    );
+}
+
+
+// ============================================================
+// СПИСОК И РЕДАКТОР
+// ============================================================
+
+function actorLabel(thing) {
+    return (
+        actorNames[thing.type] ||
+        "Type " + thing.type
+    );
+}
+
+function thingMatchesFilter(thing) {
+    const filter =
+        ui.filter.value
+            .trim()
+            .toLowerCase();
+
+    if (!filter)
+        return true;
+
+    return (
+        String(thing.index)
+            .includes(filter) ||
+
+        String(thing.type)
+            .includes(filter) ||
+
+        String(thing.id)
+            .includes(filter) ||
+
+        actorLabel(thing)
+            .toLowerCase()
+            .includes(filter)
+    );
+}
+
+function selectedThing() {
+    if (
+        !currentMap ||
+        selectedIndex < 0
+    ) {
+        return null;
+    }
+
+    return currentMap
+        .things[selectedIndex];
+}
+
+function reindexThings() {
+    currentMap.things.forEach(
+        (thing, index) => {
+            thing.index = index;
+        }
+    );
+}
+
+function selectThing(index) {
+    selectedIndex = index;
+
+    const thing =
+        selectedThing();
+
+    ui.remove.disabled =
+        !thing;
+
+    for (
+        const input of
+        ui.editor.querySelectorAll("input")
+    ) {
+        const property =
+            input.dataset.key;
+
+        input.disabled =
+            !thing;
+
+        input.value =
+            thing
+                ? thing[property] ?? 0
+                : "";
+    }
+
+    renderList();
+    draw();
+}
+
+function renderList() {
+    ui.list.innerHTML = "";
+
+    if (!currentMap)
+        return;
+
+    for (
+        const thing of
+        currentMap.things
+    ) {
+        if (!thingMatchesFilter(thing))
+            continue;
+
+        const row =
+            document.createElement("tr");
+
+        if (
+            thing.index ===
+            selectedIndex
+        ) {
+            row.className =
+                "selected";
+        }
+
+        row.innerHTML = `
+            <td>${thing.index}</td>
+            <td title="Type ${thing.type}">
+                ${actorLabel(thing)}
+            </td>
+            <td>${thing.id}</td>
+            <td>${thing.x}</td>
+            <td>${thing.y}</td>
+            <td>${thing.z}</td>
+        `;
+
+        row.onclick = () =>
+            selectThing(
+                thing.index
+            );
+
+        ui.list.appendChild(row);
+    }
+}
+
+
+// ============================================================
+// CANVAS
+// ============================================================
+
+function resizeCanvas() {
+    const rectangle =
+        ui.canvas.parentElement
+            .getBoundingClientRect();
+
+    if (
+        rectangle.width < 10 ||
+        rectangle.height < 10
+    ) {
+        return;
+    }
+
+    const ratio =
+        window.devicePixelRatio || 1;
+
+    ui.canvas.width =
+        Math.floor(
+            rectangle.width * ratio
+        );
+
+    ui.canvas.height =
+        Math.floor(
+            rectangle.height * ratio
+        );
+
+    ui.canvas.style.width =
+        rectangle.width + "px";
+
+    ui.canvas.style.height =
+        rectangle.height + "px";
+
+    ui.canvas
+        .getContext("2d")
+        .setTransform(
+            ratio,
+            0,
+            0,
+            ratio,
+            0,
+            0
+        );
+
+    draw();
+}
+
+function worldToScreen(x, y) {
+    return {
+        x:
+            x * mapView.scale +
+            mapView.offsetX,
+
+        y:
+            -y * mapView.scale +
+            mapView.offsetY
+    };
+}
+
+function screenToWorld(x, y) {
+    return {
+        x:
+            (x - mapView.offsetX) /
+            mapView.scale,
+
+        y:
+            -(y - mapView.offsetY) /
+            mapView.scale
+    };
+}
+
+function fitMap() {
+    if (
+        !currentMap ||
+        !currentMap.things.length
+    ) {
+        draw();
+        return;
+    }
+
+    const xs =
+        currentMap.things.map(
+            thing => thing.x
+        );
+
+    const ys =
+        currentMap.things.map(
+            thing => thing.y
+        );
+
+    const minimumX =
+        Math.min(...xs);
+
+    const maximumX =
+        Math.max(...xs);
+
+    const minimumY =
+        Math.min(...ys);
+
+    const maximumY =
+        Math.max(...ys);
+
+    const rectangle =
+        ui.canvas.getBoundingClientRect();
+
+    const padding = 60;
+
+    mapView.scale =
+        Math.min(
+            Math.max(
+                100,
+                rectangle.width -
+                    padding * 2
+            ) /
+            Math.max(
+                64,
+                maximumX - minimumX
+            ),
+
+            Math.max(
+                100,
+                rectangle.height -
+                    padding * 2
+            ) /
+            Math.max(
+                64,
+                maximumY - minimumY
+            )
+        );
+
+    mapView.scale =
+        Math.max(
+            0.01,
+            Math.min(
+                100,
+                mapView.scale
+            )
+        );
+
+    mapView.offsetX =
+        rectangle.width / 2 -
+        (
+            (minimumX + maximumX) /
+            2
+        ) * mapView.scale;
+
+    mapView.offsetY =
+        rectangle.height / 2 +
+        (
+            (minimumY + maximumY) /
+            2
+        ) * mapView.scale;
+
+    draw();
+}
+
+function drawGrid(
+    context,
+    width,
+    height
+) {
+    const wantedPixels = 80;
+
+    const gridSize =
+        Math.pow(
+            2,
+            Math.ceil(
+                Math.log2(
+                    wantedPixels /
+                    mapView.scale
+                )
+            )
+        );
+
+    context.strokeStyle =
+        "#1d2935";
+
+    context.lineWidth = 1;
+
+    const left =
+        screenToWorld(0, 0).x;
+
+    const right =
+        screenToWorld(
+            width,
+            0
+        ).x;
+
+    const bottom =
+        screenToWorld(
+            0,
+            height
+        ).y;
+
+    const top =
+        screenToWorld(0, 0).y;
+
+    for (
+        let x =
+            Math.floor(
+                left / gridSize
+            ) * gridSize;
+
+        x <= right;
+        x += gridSize
+    ) {
+        const point =
+            worldToScreen(x, 0);
+
+        context.beginPath();
+        context.moveTo(point.x, 0);
+        context.lineTo(
+            point.x,
+            height
+        );
+        context.stroke();
+    }
+
+    for (
+        let y =
+            Math.floor(
+                bottom / gridSize
+            ) * gridSize;
+
+        y <= top;
+        y += gridSize
+    ) {
+        const point =
+            worldToScreen(0, y);
+
+        context.beginPath();
+        context.moveTo(0, point.y);
+        context.lineTo(
+            width,
+            point.y
+        );
+        context.stroke();
+    }
+}
+
+function draw() {
+    const context =
+        ui.canvas.getContext("2d");
+
+    const rectangle =
+        ui.canvas.getBoundingClientRect();
+
+    context.clearRect(
+        0,
+        0,
+        rectangle.width,
+        rectangle.height
+    );
+
+    drawGrid(
+        context,
+        rectangle.width,
+        rectangle.height
+    );
+
+    if (!currentMap)
+        return;
+
+    for (
+        const thing of
+        currentMap.things
+    ) {
+        if (!thingMatchesFilter(thing))
+            continue;
+
+        const point =
+            worldToScreen(
+                thing.x,
+                thing.y
+            );
+
+        const active =
+            thing.index ===
+            selectedIndex;
+
+        context.beginPath();
+
+        context.arc(
+            point.x,
+            point.y,
+            active ? 8 : 5,
+            0,
+            Math.PI * 2
+        );
+
+        context.fillStyle =
+            active
+                ? "#ffffff"
+                : "#55b8ff";
+
+        context.fill();
+
+        context.strokeStyle =
+            active
+                ? "#55b8ff"
+                : "#152330";
+
+        context.stroke();
+
+        context.fillStyle =
+            "#dce8f6";
+
+        context.font =
+            "12px Arial";
+
+        context.fillText(
+            actorLabel(thing),
+            point.x + 9,
+            point.y - 7
+        );
+    }
+}
+
+
+// ============================================================
+// ОТКРЫТИЕ КАРТЫ
+// ============================================================
+
+function openMap(index) {
+    currentMap =
+        wad.maps[index];
+
+    selectedIndex = -1;
+
+    ui.status.textContent =
+        currentMap.name +
+        " · UDMF · " +
+        currentMap.things.length +
+        " сущностей";
+
+    renderList();
+    selectThing(-1);
+
+    requestAnimationFrame(() => {
+        resizeCanvas();
+        fitMap();
+    });
+}
+
+
+// ============================================================
+// ЭКСПОРТ И ИМПОРТ
+// ============================================================
+
+function createExportObject() {
+    return {
+        schema:
+            "wad-things/v1",
+
+        source:
+            wad.fileName,
+
+        maps:
+            wad.maps.map(map => ({
+                name: map.name,
+                format: "udmf",
+
+                things:
+                    map.things.map(
+                        thing => ({
+                            ...thing,
+
+                            properties: {
+                                ...thing.properties
+                            }
+                        })
+                    )
+            }))
+    };
+}
+
+function importObject(data) {
+    if (
+        data?.schema !==
+            "wad-things/v1" ||
+
+        !Array.isArray(data.maps)
+    ) {
+        throw new Error(
+            "Неверный формат импорта"
+        );
+    }
+
+    let imported = 0;
+
+    for (
+        const sourceMap of
+        data.maps
+    ) {
+        const targetMap =
+            wad.maps.find(
+                map =>
+                    map.name ===
+                    sourceMap.name
+            );
+
+        if (
+            !targetMap ||
+            !Array.isArray(
+                sourceMap.things
+            )
+        ) {
+            continue;
+        }
+
+        targetMap.things =
+            sourceMap.things.map(
+                (sourceThing, index) => ({
+                    ...createEmptyThing(),
+                    ...sourceThing,
+
+                    index,
+
+                    properties: {
+                        ...(
+                            sourceThing
+                                .properties ||
+                            {}
+                        )
+                    }
+                })
+            );
+
+        imported++;
+    }
+
+    if (!imported) {
+        throw new Error(
+            "Совпадающие карты не найдены"
+        );
+    }
+
+    openMap(
+        wad.maps.indexOf(
+            currentMap
+        )
+    );
+
+    ui.status.textContent =
+        "Импортировано карт: " +
+        imported;
+}
+
+
+// ============================================================
+// ЗАМЕНА СУЩНОСТЕЙ ЗАХВАТА
+// ============================================================
+
+function updateCaptureProperties(thing) {
+    if (!thing.properties)
+        thing.properties = {};
+
+    thing.properties.type =
+        thing.type;
+
+    thing.properties.id =
+        thing.id;
+
+    thing.properties.arg0 =
+        thing.arg0;
+
+    thing.properties.arg1 =
+        thing.arg1;
+
+    thing.properties.arg2 =
+        thing.arg2;
+
+    thing.properties.arg3 =
+        thing.arg3;
+
+    if (thing.arg4 !== 0) {
+        thing.properties.arg4 =
+            thing.arg4;
+    } else {
+        delete thing.properties.arg4;
+    }
+}
+
+function replaceCaptureEntities() {
+    if (!wad)
+        return;
+
+    const confirmed =
+        confirm(
+            "Заменить старые точки захвата?\n\n" +
+
+            "17030 → 17034, TID 7301\n" +
+            "17031 → 17034, TID 7302\n" +
+            "17032 → 17035, TID 7303\n\n" +
+
+            "Телепорты 7001, 7002, 7011, 7012 " +
+            "останутся без изменений."
+        );
+
+    if (!confirmed)
+        return;
+
+    let replaced = 0;
+
+    for (
+        const map of
+        wad.maps
+    ) {
+        for (
+            const thing of
+            map.things
+        ) {
+            // Первая точка.
+            if (thing.type === 17030) {
+                thing.type = 17034;
+
+                thing.id = 7301;
+
+                thing.arg0 = 1;
+                thing.arg1 = 7302;
+
+                /*
+                 * Сохраняем:
+                 * arg2 = tag двери;
+                 * arg3 = TID ворот.
+                 */
+
+                delete thing
+                    .properties
+                    .dormant;
+
+                updateCaptureProperties(
+                    thing
+                );
+
+                replaced++;
+            }
+
+            // Вторая точка.
+            else if (
+                thing.type === 17031
+            ) {
+                thing.type = 17034;
+
+                thing.id = 7302;
+
+                thing.arg0 = 2;
+                thing.arg1 = 7303;
+
+                thing.properties
+                    .dormant = true;
+
+                updateCaptureProperties(
+                    thing
+                );
+
+                replaced++;
+            }
+
+            // Финальная точка.
+            else if (
+                thing.type === 17032
+            ) {
+                thing.type = 17035;
+
+                thing.id = 7303;
+
+                thing.arg0 = 3;
+                thing.arg1 = 0;
+
+                thing.properties
+                    .dormant = true;
+
+                updateCaptureProperties(
+                    thing
+                );
+
+                replaced++;
+            }
+        }
+    }
+
+    if (!replaced) {
+        alert(
+            "Старые точки типов " +
+            "17030, 17031 и 17032 " +
+            "не найдены."
+        );
+
+        return;
+    }
+
+    renderList();
+    selectThing(-1);
+    fitMap();
+
+    ui.status.textContent =
+        "Заменено точек: " +
+        replaced;
+
+    alert(
+        "Готово.\n\n" +
+        "Заменено точек: " +
+        replaced +
+        "\n\n" +
+        "Новые TID:\n" +
+        "7301 → 7302 → 7303\n\n" +
+        "Теперь нажми «Сохранить WAD»."
+    );
+}
+
+
+// ============================================================
+// ОБРАБОТЧИКИ ИНТЕРФЕЙСА
+// ============================================================
+
+ui.wadFile.onchange =
+async () => {
+    try {
+        const file =
+            ui.wadFile.files[0];
+
+        if (!file)
+            return;
+
+        wad = parseWad(
+            await file.arrayBuffer(),
+            file.name
+        );
+
+        ui.maps.innerHTML =
+            wad.maps.map(
+                (map, index) =>
+                    `<option value="${index}">` +
+                    `${map.name} ` +
+                    `(${map.things.length})` +
+                    `</option>`
+            ).join("");
+
+        ui.maps.disabled = false;
+
+        ui.save.disabled = false;
+        ui.export.disabled = false;
+        ui.import.disabled = false;
+
+        ui.replaceCapture.disabled =
+            false;
+
+        ui.fit.disabled = false;
+        ui.add.disabled = false;
+
+        openMap(0);
+    } catch (error) {
+        alert(error.message);
+
+        ui.status.textContent =
+            "Ошибка: " +
+            error.message;
+    }
+};
+
+ui.maps.onchange = () => {
+    openMap(
+        Number(ui.maps.value)
+    );
+};
+
+ui.filter.oninput = () => {
+    renderList();
+    draw();
+};
+
+ui.fit.onclick =
+    fitMap;
+
+ui.add.onclick = () => {
+    if (!currentMap)
+        return;
+
+    const thing =
+        createEmptyThing();
+
+    const rectangle =
+        ui.canvas
+            .getBoundingClientRect();
+
+    const center =
+        screenToWorld(
+            rectangle.width / 2,
+            rectangle.height / 2
+        );
+
+    thing.x =
+        Math.round(center.x);
+
+    thing.y =
+        Math.round(center.y);
+
+    thing.index =
+        currentMap.things.length;
+
+    currentMap.things.push(
+        thing
+    );
+
+    selectThing(
+        thing.index
+    );
+};
+
+ui.remove.onclick = () => {
+    if (
+        !currentMap ||
+        selectedIndex < 0
+    ) {
+        return;
+    }
+
+    currentMap.things.splice(
+        selectedIndex,
+        1
+    );
+
+    reindexThings();
+
+    selectThing(
+        Math.min(
+            selectedIndex,
+            currentMap
+                .things.length - 1
+        )
+    );
+};
+
+ui.editor.oninput = event => {
+    const thing =
+        selectedThing();
+
+    const propertyName =
+        event.target.dataset.key;
+
+    if (
+        !thing ||
+        !propertyName ||
+        propertyName === "index"
+    ) {
+        return;
+    }
+
+    thing[propertyName] =
+        Number(
+            event.target.value
+        ) || 0;
+
+    synchronizeThingProperties(
+        thing
+    );
+
+    renderList();
+    draw();
+};
+
+ui.save.onclick = () => {
+    const output =
+        rebuildWad();
+
+    const outputName =
+        wad.fileName.replace(
+            /\.wad$/i,
+            ""
+        ) +
+        "-edited.wad";
+
+    download(
+        output,
+        outputName,
+        "application/octet-stream"
+    );
+
+    ui.status.textContent =
+        "Сохранён " +
+        outputName;
+};
+
+ui.export.onclick = () => {
+    const outputName =
+        wad.fileName.replace(
+            /\.wad$/i,
+            ""
+        ) +
+        "-things.json";
+
+    download(
+        JSON.stringify(
+            createExportObject(),
+            null,
+            2
+        ),
+        outputName,
+        "application/json"
+    );
+};
+
+ui.import.onclick = () => {
+    ui.importFile.click();
+};
+
+ui.importFile.onchange =
+async () => {
+    try {
+        const file =
+            ui.importFile.files[0];
+
+        if (!file)
+            return;
+
+        const data =
+            JSON.parse(
+                await file.text()
+            );
+
+        importObject(data);
+    } catch (error) {
+        alert(error.message);
+    }
+
+    ui.importFile.value = "";
+};
+
+ui.replaceCapture.onclick =
+    replaceCaptureEntities;
+
+
+// ============================================================
+// ПЕРЕТАСКИВАНИЕ СУЩНОСТЕЙ
+// ============================================================
+
+ui.canvas.onmousedown = event => {
+    if (!currentMap)
+        return;
+
+    const rectangle =
+        ui.canvas
+            .getBoundingClientRect();
+
+    const mouseX =
+        event.clientX -
+        rectangle.left;
+
+    const mouseY =
+        event.clientY -
+        rectangle.top;
+
+    let nearestIndex = -1;
+    let nearestDistance = 12;
+
+    for (
+        const thing of
+        currentMap.things
+    ) {
+        const point =
+            worldToScreen(
+                thing.x,
+                thing.y
+            );
+
+        const distance =
+            Math.hypot(
+                point.x - mouseX,
+                point.y - mouseY
+            );
+
+        if (
+            distance <
+            nearestDistance
+        ) {
+            nearestDistance =
+                distance;
+
+            nearestIndex =
+                thing.index;
+        }
+    }
+
+    if (nearestIndex >= 0) {
+        selectThing(
+            nearestIndex
+        );
+
+        draggingThing = true;
+    }
+};
+
+window.addEventListener(
+    "mousemove",
+    event => {
+        if (
+            !draggingThing ||
+            selectedIndex < 0
+        ) {
+            return;
+        }
+
+        const rectangle =
+            ui.canvas
+                .getBoundingClientRect();
+
+        const world =
+            screenToWorld(
+                event.clientX -
+                    rectangle.left,
+
+                event.clientY -
+                    rectangle.top
+            );
+
+        const thing =
+            selectedThing();
+
+        thing.x =
+            Math.round(world.x);
+
+        thing.y =
+            Math.round(world.y);
+
+        synchronizeThingProperties(
+            thing
+        );
+
+        ui.editor.querySelector(
+            '[data-key="x"]'
+        ).value = thing.x;
+
+        ui.editor.querySelector(
+            '[data-key="y"]'
+        ).value = thing.y;
+
+        renderList();
+        draw();
+    }
+);
+
+window.addEventListener(
+    "mouseup",
+    () => {
+        draggingThing = false;
+    }
+);
+
+
+// ============================================================
+// МАСШТАБИРОВАНИЕ
+// ============================================================
+
+ui.canvas.onwheel = event => {
+    event.preventDefault();
+
+    const rectangle =
+        ui.canvas
+            .getBoundingClientRect();
+
+    const mouseX =
+        event.clientX -
+        rectangle.left;
+
+    const mouseY =
+        event.clientY -
+        rectangle.top;
+
+    const world =
+        screenToWorld(
+            mouseX,
+            mouseY
+        );
+
+    const multiplier =
+        Math.exp(
+            -event.deltaY *
+            0.0015
+        );
+
+    mapView.scale =
+        Math.max(
+            0.01,
+            Math.min(
+                100,
+                mapView.scale *
+                multiplier
+            )
+        );
+
+    mapView.offsetX =
+        mouseX -
+        world.x *
+        mapView.scale;
+
+    mapView.offsetY =
+        mouseY +
+        world.y *
+        mapView.scale;
+
+    draw();
+};
+
+
+// ============================================================
+// ИЗМЕНЕНИЕ РАЗМЕРА ОКНА
+// ============================================================
+
+if (window.ResizeObserver) {
+    new ResizeObserver(() => {
+        resizeCanvas();
+    }).observe(
+        ui.canvas.parentElement
+    );
+} else {
+    window.addEventListener(
+        "resize",
+        resizeCanvas
+    );
+}
+
+resizeCanvas();
+</script>
+</body>
+</html>

@@ -1,0 +1,2 @@
+lovr --console MdxtoMs3d_with_skeltons_and_animations
+pause

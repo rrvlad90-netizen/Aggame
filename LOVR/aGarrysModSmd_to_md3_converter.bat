@@ -1,0 +1,1 @@
+lovr --console GarrysModSmd_to_md3_converter

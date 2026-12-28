@@ -13,3 +13,8 @@ type: the type of hate that this will be:
 4 Ч Same as 3, but will go after monsters without seeing them first
 5 Ч Hate actors with given TID and ignore player attacks
 6 Ч Same as 5, but will go after enemies without seeing them first
+
+ј ¬ќќЅў≈ Ё“ќ Ќ≈ Ќ”∆ќ, разве что дл€ тех случаев когда монстр не должне 
+регарировать на игрока или реагировать только если тот по нему попал
+ѕ–ќў≈ +FRIENDLY одним и -FRIENDLY другим и они будут дргу друга атаковать 
+Ќќ тогда игрок дл€ -FRIENDLY перва€ цель, пока их конечно не ран€т союзныки 

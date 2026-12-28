@@ -29,7 +29,14 @@ episode MAP01
 
 episode MAP03
 {
-    name = "Assault"
+    name = "Siege"
+    key = "s"
+}
+
+
+episode MAP06
+{
+    name = "AssaultBase"
     key = "a"
 }
 
@@ -58,7 +65,20 @@ music = "D_STALKS"
 next = "EndGame"
 }
 
-map MAP03 "Assault"
+map MAP03 "Siege"
+{
+    sky1 = "SKY1"
+    AllowRespawn
+
+    ResetHealth
+    ResetInventory
+    ResetItems
+
+    music = "D_STALKS"
+    next = "EndGame"
+}
+
+map MAP06 "AssaultBase"
 {
     sky1 = "SKY1"
     AllowRespawn

@@ -11,10 +11,26 @@ int AssaultStage;
 int MatchFinished;
 int RemainingSeconds;
 
+/*
+ * Опциональная телепортация живых игроков:
+ *
+ * 0 — после выполнения цели живых игроков не переносим;
+ * 1 — после выполнения цели живых игроков переносим.
+ *
+ * На телепортацию после респавна эта настройка не влияет.
+ */
+int TeleportLivingPlayersEnabled;
 
-// Точки телепортации игроков.
-// Для второго игрока используется следующий TID:
-// 7001, 7002 и 7011, 7012.
+
+// Точки назначения игроков.
+//
+// Стадия 2:
+// игрок 1 — 7001;
+// игрок 2 — 7002.
+//
+// Стадия 3:
+// игрок 1 — 7011;
+// игрок 2 — 7012.
 #define STAGE2_PLAYER_DEST 7001
 #define STAGE3_PLAYER_DEST 7011
 
@@ -47,15 +63,43 @@ function void SetPatrolLinkNow(
 
 function void DisableCurrentRespawns(void)
 {
-    // Союзники первой волны и активированные новые волны.
-    GiveActorInventory(6100, "MTDisableRespawn", 1);
-    GiveActorInventory(6110, "MTDisableRespawn", 1);
-    GiveActorInventory(6120, "MTDisableRespawn", 1);
+    // Союзники.
+    GiveActorInventory(
+        6100,
+        "MTDisableRespawn",
+        1
+    );
 
-    // Враги первой волны и активированные новые волны.
-    GiveActorInventory(6200, "MTDisableRespawn", 1);
-    GiveActorInventory(6210, "MTDisableRespawn", 1);
-    GiveActorInventory(6220, "MTDisableRespawn", 1);
+    GiveActorInventory(
+        6110,
+        "MTDisableRespawn",
+        1
+    );
+
+    GiveActorInventory(
+        6120,
+        "MTDisableRespawn",
+        1
+    );
+
+    // Враги.
+    GiveActorInventory(
+        6200,
+        "MTDisableRespawn",
+        1
+    );
+
+    GiveActorInventory(
+        6210,
+        "MTDisableRespawn",
+        1
+    );
+
+    GiveActorInventory(
+        6220,
+        "MTDisableRespawn",
+        1
+    );
 }
 
 
@@ -66,31 +110,64 @@ function void DisableCurrentRespawns(void)
 function void ActivateWave2(void)
 {
     // Союзники.
-    GiveActorInventory(6410, "MTActivateWave", 1);
-    GiveActorInventory(6420, "MTActivateWave", 1);
+    GiveActorInventory(
+        6410,
+        "MTActivateWave",
+        1
+    );
+
+    GiveActorInventory(
+        6420,
+        "MTActivateWave",
+        1
+    );
 
     // Враги.
-    GiveActorInventory(6810, "MTActivateWave", 1);
-    GiveActorInventory(6820, "MTActivateWave", 1);
+    GiveActorInventory(
+        6810,
+        "MTActivateWave",
+        1
+    );
+
+    GiveActorInventory(
+        6820,
+        "MTActivateWave",
+        1
+    );
 }
 
 
 // ============================================================
 // ЗАПРЕТ РЕСПАВНА ВТОРОЙ ВОЛНЕ
-//
-// Дополнительная проверка для акторов, находящихся в Spawn
-// или WaitWave во время завершения второй стадии.
 // ============================================================
 
 function void DisableWave2Respawns(void)
 {
     // Союзники.
-    GiveActorInventory(6410, "MTDisableRespawn", 1);
-    GiveActorInventory(6420, "MTDisableRespawn", 1);
+    GiveActorInventory(
+        6410,
+        "MTDisableRespawn",
+        1
+    );
+
+    GiveActorInventory(
+        6420,
+        "MTDisableRespawn",
+        1
+    );
 
     // Враги.
-    GiveActorInventory(6810, "MTDisableRespawn", 1);
-    GiveActorInventory(6820, "MTDisableRespawn", 1);
+    GiveActorInventory(
+        6810,
+        "MTDisableRespawn",
+        1
+    );
+
+    GiveActorInventory(
+        6820,
+        "MTDisableRespawn",
+        1
+    );
 }
 
 
@@ -101,22 +178,47 @@ function void DisableWave2Respawns(void)
 function void ActivateWave3(void)
 {
     // Союзники.
-    GiveActorInventory(6510, "MTActivateWave", 1);
-    GiveActorInventory(6520, "MTActivateWave", 1);
+    GiveActorInventory(
+        6510,
+        "MTActivateWave",
+        1
+    );
+
+    GiveActorInventory(
+        6520,
+        "MTActivateWave",
+        1
+    );
 
     // Враги.
-    GiveActorInventory(6910, "MTActivateWave", 1);
-    GiveActorInventory(6920, "MTActivateWave", 1);
+    GiveActorInventory(
+        6910,
+        "MTActivateWave",
+        1
+    );
+
+    GiveActorInventory(
+        6920,
+        "MTActivateWave",
+        1
+    );
 }
 
 
 // ============================================================
 // ЗАПУСК РЕЖИМА
 //
-// matchMinutes — продолжительность матча в минутах.
+// matchMinutes — продолжительность матча.
+//
+// teleportLivingPlayers:
+// 0 — не переносить живых игроков после выполнения цели;
+// 1 — переносить живых игроков после выполнения цели.
 // ============================================================
 
-script 710 (int matchMinutes)
+script 710 (
+    int matchMinutes,
+    int teleportLivingPlayers
+)
 {
     if (AssaultEnabled)
         terminate;
@@ -125,10 +227,14 @@ script 710 (int matchMinutes)
     AssaultStage = 1;
     MatchFinished = FALSE;
 
+    TeleportLivingPlayersEnabled =
+        teleportLivingPlayers > 0;
+
     if (matchMinutes <= 0)
         matchMinutes = 15;
 
-    RemainingSeconds = matchMinutes * 60;
+    RemainingSeconds =
+        matchMinutes * 60;
 
     ACS_ExecuteAlways(
         712,
@@ -154,8 +260,13 @@ script 711 (
     int doorTag
 )
 {
-    if (!AssaultEnabled || MatchFinished)
+    if (
+        !AssaultEnabled ||
+        MatchFinished
+    )
+    {
         terminate;
+    }
 
     // Защита от повторного выполнения старой стадии.
     if (stage != AssaultStage)
@@ -168,36 +279,67 @@ script 711 (
 
     if (stage == 1)
     {
-        // Первая волна больше не должна возрождаться.
+        // Первая волна больше не возрождается.
         DisableCurrentRespawns();
 
         // Маршруты наступающих.
-        SetPatrolLinkNow(30, 31, 0);
-        SetPatrolLinkNow(130, 131, 0);
-        SetPatrolLinkNow(230, 231, 0);
+        SetPatrolLinkNow(
+            30,
+            31,
+            0
+        );
+
+        SetPatrolLinkNow(
+            130,
+            131,
+            0
+        );
+
+        SetPatrolLinkNow(
+            230,
+            231,
+            0
+        );
 
         // Защитники отходят ко второй позиции.
-        SetPatrolLinkNow(1030, 1031, 0);
-        SetPatrolLinkNow(1130, 1131, 0);
-        SetPatrolLinkNow(1230, 1231, 0);
+        SetPatrolLinkNow(
+            1030,
+            1031,
+            0
+        );
+
+        SetPatrolLinkNow(
+            1130,
+            1131,
+            0
+        );
+
+        SetPatrolLinkNow(
+            1230,
+            1231,
+            0
+        );
 
         if (doorTag > 0)
         {
-            Door_Open(doorTag, 16);
+            Door_Open(
+                doorTag,
+                16
+            );
         }
 
         /*
-         * Стадия меняется до активации следующей цели.
-         * Это защищает от повторного выполнения первой стадии.
+         * Сначала меняем стадию.
          */
         AssaultStage = 2;
 
         if (nextTid > 0)
         {
-            Thing_Activate(nextTid);
+            Thing_Activate(
+                nextTid
+            );
         }
 
-        // Запускаем вторую волну.
         ActivateWave2();
     }
 
@@ -209,41 +351,71 @@ script 711 (
     else if (stage == 2)
     {
         /*
-         * Запрещаем респавн всем активным бойцам.
-         * Сюда входят активированные бойцы второй волны,
-         * уже имеющие боевые TID 6100 и 6200.
+         * Отключаем респавн активных бойцов.
          */
         DisableCurrentRespawns();
 
         /*
-         * Ловим бойцов второй волны, которые в момент
-         * завершения стадии находятся в Spawn или WaitWave.
+         * Ловим бойцов второй волны, находящихся
+         * в Spawn или WaitWave.
          */
         DisableWave2Respawns();
 
         // Маршруты наступающих.
-        SetPatrolLinkNow(60, 61, 0);
-        SetPatrolLinkNow(160, 161, 0);
-        SetPatrolLinkNow(260, 261, 0);
+        SetPatrolLinkNow(
+            60,
+            61,
+            0
+        );
+
+        SetPatrolLinkNow(
+            160,
+            161,
+            0
+        );
+
+        SetPatrolLinkNow(
+            260,
+            261,
+            0
+        );
 
         // Защитники отходят к финальной позиции.
-        SetPatrolLinkNow(1060, 1061, 0);
-        SetPatrolLinkNow(1160, 1161, 0);
-        SetPatrolLinkNow(1260, 1261, 0);
+        SetPatrolLinkNow(
+            1060,
+            1061,
+            0
+        );
+
+        SetPatrolLinkNow(
+            1160,
+            1161,
+            0
+        );
+
+        SetPatrolLinkNow(
+            1260,
+            1261,
+            0
+        );
 
         if (doorTag > 0)
         {
-            Door_Open(doorTag, 16);
+            Door_Open(
+                doorTag,
+                16
+            );
         }
 
         AssaultStage = 3;
 
         if (nextTid > 0)
         {
-            Thing_Activate(nextTid);
+            Thing_Activate(
+                nextTid
+            );
         }
 
-        // Запускаем третью волну.
         ActivateWave3();
     }
 
@@ -254,10 +426,6 @@ script 711 (
 
     else if (stage == 3)
     {
-        /*
-         * После этого MTFinalControlPoint вызывает
-         * A_BrainDie и завершает уровень.
-         */
         MatchFinished = TRUE;
         RemainingSeconds = 0;
         AssaultStage = 4;
@@ -308,6 +476,10 @@ script 712 (void)
     if (MatchFinished)
         terminate;
 
+    /*
+     * Даём финальной точке один тик для установки
+     * значения MatchFinished.
+     */
     Delay(1);
 
     if (MatchFinished)
@@ -343,67 +515,93 @@ script 712 (void)
 
 
 // ============================================================
-// HUD И ТЕЛЕПОРТАЦИЯ ИГРОКОВ
+// HUD И ОПЦИОНАЛЬНАЯ ТЕЛЕПОРТАЦИЯ ЖИВЫХ ИГРОКОВ
 // ============================================================
 
 script 713 ENTER
 {
     int minutes;
     int seconds;
+
     int playerIndex;
     int teleportedStage;
 
-    playerIndex = PlayerNumber();
+    playerIndex =
+        PlayerNumber();
+
     teleportedStage = 1;
 
     while (TRUE)
     {
         /*
-         * Каждый экземпляр ENTER-скрипта работает только
-         * со своим игроком-активатором.
+         * Этот блок переносит только живого игрока
+         * непосредственно после выполнения цели.
+         *
+         * Он работает только при args[1] = 1
+         * у MTAssaultTimer.
          */
-        if (AssaultEnabled && playerIndex >= 0)
+        if (
+            AssaultEnabled &&
+            TeleportLivingPlayersEnabled &&
+            playerIndex >= 0
+        )
         {
-            // После уничтожения второй цели.
+            // После выполнения второй цели.
             if (
                 AssaultStage >= 3 &&
                 teleportedStage < 3
             )
             {
-                Teleport_NoFog(
-                    STAGE3_PLAYER_DEST + playerIndex,
-                    1,
-                    0,
-                    0
-                );
-
-                teleportedStage = 3;
+                /*
+                 * Отмечаем телепортацию только после
+                 * успешного выполнения.
+                 */
+                if (
+                    Teleport_NoFog(
+                        STAGE3_PLAYER_DEST +
+                            playerIndex,
+                        1,
+                        0,
+                        0
+                    )
+                )
+                {
+                    teleportedStage = 3;
+                }
             }
 
-            // После уничтожения первой цели.
+            // После выполнения первой цели.
             else if (
                 AssaultStage >= 2 &&
                 teleportedStage < 2
             )
             {
-                Teleport_NoFog(
-                    STAGE2_PLAYER_DEST + playerIndex,
-                    1,
-                    0,
-                    0
-                );
-
-                teleportedStage = 2;
+                if (
+                    Teleport_NoFog(
+                        STAGE2_PLAYER_DEST +
+                            playerIndex,
+                        1,
+                        0,
+                        0
+                    )
+                )
+                {
+                    teleportedStage = 2;
+                }
             }
         }
 
+        // HUD таймера.
         if (
             AssaultEnabled &&
             !MatchFinished
         )
         {
-            minutes = RemainingSeconds / 60;
-            seconds = RemainingSeconds % 60;
+            minutes =
+                RemainingSeconds / 60;
+
+            seconds =
+                RemainingSeconds % 60;
 
             SetFont("BIGFONT");
 
@@ -466,8 +664,21 @@ script 714 (int masterTid)
     );
 }
 
+
 // ============================================================
-// ТЕЛЕПОРТАЦИЯ ИГРОКА ПОСЛЕ ВОЗРОЖДЕНИЯ
+// ПОЛНОЕ УДАЛЕНИЕ АКТОРА-АКТИВАТОРА
+// ============================================================
+
+script 716 (void)
+{
+    Thing_Remove(0);
+}
+
+
+// ============================================================
+// ОБЯЗАТЕЛЬНАЯ ТЕЛЕПОРТАЦИЯ ПОСЛЕ РЕСПАВНА
+//
+// Эта телепортация не зависит от args[1] таймера.
 // ============================================================
 
 script 717 RESPAWN
@@ -476,54 +687,116 @@ script 717 RESPAWN
     int destinationTid;
     int attempts;
 
+    if (
+        !AssaultEnabled ||
+        MatchFinished
+    )
+    {
+        terminate;
+    }
+
     // Даём игроку полностью появиться.
     Delay(1);
 
-    playerIndex = PlayerNumber();
+    playerIndex =
+        PlayerNumber();
 
     if (playerIndex < 0)
         terminate;
 
+    // После второй выполненной цели.
     if (AssaultStage >= 3)
     {
         destinationTid =
-            STAGE3_PLAYER_DEST + playerIndex;
+            STAGE3_PLAYER_DEST +
+            playerIndex;
     }
+
+    // После первой выполненной цели.
     else if (AssaultStage >= 2)
     {
         destinationTid =
-            STAGE2_PLAYER_DEST + playerIndex;
+            STAGE2_PLAYER_DEST +
+            playerIndex;
     }
+
+    // На первой стадии используется обычный PlayerStart.
     else
     {
-        // На первой стадии остаёмся на обычном PlayerStart.
         terminate;
     }
 
     /*
-     * Несколько попыток на случай, если точка временно занята.
+     * Повторяем попытку, если точка временно занята.
      */
     attempts = 0;
 
     while (attempts < 35)
     {
-        if (Teleport_NoFog(
-            destinationTid,
-            1,
-            0,
-            0
-        ))
+        if (
+            Teleport_NoFog(
+                destinationTid,
+                1,
+                0,
+                0
+            )
+        )
         {
             terminate;
         }
 
         attempts++;
+
         Delay(1);
     }
 }
 
-// Полное удаление актора-активатора.
-script 716 (void)
+
+// ============================================================
+// БЛОКИРОВКА НОВОЙ ТОЧКИ
+//
+// Активатор — MTBlockPointSensor.
+// Его master — контрольная точка.
+// ============================================================
+
+script 718 (void)
 {
-    Thing_Remove(0);
+    SetActivator(
+        0,
+        AAPTR_MASTER
+    );
+
+    SetActorState(
+        0,
+        "Pain.Block"
+    );
+}
+
+
+// ============================================================
+// ИМПУЛЬС ЗАХВАТА НОВОЙ ТОЧКИ
+//
+// Активатор — MTCapturePointSensor.
+// Его master — контрольная точка.
+// ============================================================
+
+script 719 (void)
+{
+    SetActivator(
+        0,
+        AAPTR_MASTER
+    );
+
+    if (
+        !GetActorProperty(
+            0,
+            APROP_Invulnerable
+        )
+    )
+    {
+        SetActorState(
+            0,
+            "Pain.Capture"
+        );
+    }
 }

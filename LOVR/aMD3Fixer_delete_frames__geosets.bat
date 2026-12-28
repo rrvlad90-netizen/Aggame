@@ -1,0 +1,1 @@
+lovr --console MD3Fixer_delete_frames__geosets
