@@ -595,7 +595,26 @@ function BuildingSystem:rallySquad(squad)
   local x = altar.x + (column - 2) * 15
   local z = altar.z + forward * (22 + math.min(row, 2) * 18)
 
-  if not squad:moveToPoint(x, z) then
+local facingX, facingZ
+
+  if squad.team == 'enemies' then
+    -- Все шеренги ориентируются по оси между алтарями.
+    facingX, facingZ = 0, forward
+    local playerAltarId = rallyAltars.allies
+    local playerAltar = playerAltarId and self:getBuilding(playerAltarId)
+
+    if playerAltar then
+      local dx = playerAltar.x - altar.x
+      local dz = playerAltar.z - altar.z
+      local distance = math.sqrt(dx * dx + dz * dz)
+
+      if distance > 0.001 then
+        facingX, facingZ = dx / distance, dz / distance
+      end
+    end
+  end
+
+  if not squad:moveToPoint(x, z, facingX, facingZ) then
     return false
   end
 

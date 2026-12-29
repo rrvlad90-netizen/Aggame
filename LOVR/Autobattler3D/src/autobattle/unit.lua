@@ -637,6 +637,17 @@ function Unit:getRoutePoint()
     return nil
   end
 
+local facingX = self.route.rallyFacingX
+
+  if facingX ~= nil then
+    local facingZ = self.route.rallyFacingZ
+
+    -- Расставляем бойцов поперёк фронта, задние шеренги сдвигаем назад.
+    return
+      point.x + facingZ * self.routeOffset - facingX * self.routeDepthOffset,
+      point.z - facingX * self.routeOffset - facingZ * self.routeDepthOffset
+  end
+
   local previousX,
     previousZ =
     self:getPreviousRoutePoint()
@@ -704,6 +715,12 @@ function Unit:hasPassedRoutePoint(
   targetX,
   targetZ
 )
+
+-- При сборе боец должен дойти до своего места в шеренге.
+  if self.route.rallyFacingX ~= nil then
+    return false
+  end
+
   local point =
     self.route.points[
       self.routePointIndex
@@ -1481,6 +1498,12 @@ function Unit:updateRouteMovement(dt)
   local directionX, directionZ =
     self:getRouteDirection()
 
+local route = self.route
+
+    if self.routeFinished and route and route.rallyFacingX ~= nil then
+      self:faceDirection(route.rallyFacingX, route.rallyFacingZ)
+    end
+
   if not directionX then
     self.state = 'idle'
 	self:updateStoppedAnimation(dt)
@@ -1493,7 +1516,6 @@ function Unit:updateRouteMovement(dt)
     directionZ
   )
 end
-
 
 -- Завершает отображение тела.
 function Unit:resolveCorpse()

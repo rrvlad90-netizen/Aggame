@@ -336,9 +336,8 @@ function Squad:createTemporaryRoute(
 end
 
 
--- Идёт к свободно выбранной позиции,
--- затем продолжает прежний маршрут.
-function Squad:moveToPoint(x, z)
+-- Ведёт отряд к точке. При сборе задаёт направление шеренг.
+function Squad:moveToPoint(x, z, facingX, facingZ)
   if self:isDefeated() then
     return false
   end
@@ -353,6 +352,9 @@ function Squad:moveToPoint(x, z)
         z = z
       }
     })
+
+route.rallyFacingX = facingX
+  route.rallyFacingZ = facingZ
 
   self:assignRoute(
     route,
@@ -445,6 +447,11 @@ function Squad:isTemporaryRouteFinished()
 
   if living == 0 then
     return false
+  end
+
+-- При сборе ждём, пока все живые бойцы займут места.
+  if self.currentRoute.rallyFacingX ~= nil then
+    return finished == living
   end
 
   local required =
