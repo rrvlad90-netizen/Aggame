@@ -156,15 +156,22 @@ function EnemyAI:getPlannedSquadCounts()
 end
 
 
--- Проверяет готовность ударной армии.
+-- Проверяет численность волны или обязательный состав, заданный картой.
 function EnemyAI:isAttackArmyReady(counts)
-  for slot, required in pairs(
-    self.attackArmy
-  ) do
-    if
-      (counts[slot] or 0) <
-      required
-    then
+  local minimum = self.config.minimumAttackSquads
+
+  if minimum then
+    local total = 0
+
+    for _, count in pairs(counts) do
+      total = total + count
+    end
+
+    return total >= minimum
+  end
+
+  for slot, required in pairs(self.attackArmy) do
+    if (counts[slot] or 0) < required then
       return false
     end
   end
@@ -246,6 +253,30 @@ function EnemyAI:launchAttack()
   if #waiting == 0 then
     return false
   end
+ --ожидание сбора перед плановой атакой 
+-- Даёт отрядам время собраться. Застрявший отряд не задерживает волну навсегда.
+  local stillGathering = false
+
+  for _, squad in ipairs(waiting) do
+    if squad.rallySlot
+      and squad.currentRoute
+      and squad.currentRoute.temporary
+    then
+      stillGathering = true
+      break
+    end
+  end
+
+  if stillGathering then
+    self.rallyWaitElapsed =
+      (self.rallyWaitElapsed or 0) + self.decisionInterval
+
+    if self.rallyWaitElapsed < 24 then
+      return false
+    end
+  end
+
+  self.rallyWaitElapsed = nil
 
   -- Передние войска получают маршруты
   -- раньше стрелков и осадных орудий.

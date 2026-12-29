@@ -173,6 +173,15 @@ function BattleAdapter:
 
   map.buildings = nil
   map.capturePoints = nil
+  
+  map.tacticalPursuit = true
+  map.laneHalfWidth = nil
+  map.rallyAltars = nil
+
+  -- Вражеские отряды получают цели после начала боя.
+  for _, group in ipairs(enemyGroups) do
+    group.defaultRoute = nil
+  end
 
   map.squads = {
     player = {

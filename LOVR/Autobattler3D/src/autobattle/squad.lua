@@ -174,6 +174,10 @@ function Squad:assignRoute(
   preserveProgress,
   startPointIndex
 )
+
+-- Новый приказ освобождает прежнее место сбора.
+  self.rallySlot = nil
+
   self.currentRoute = route
 
   local activeUnits = {}

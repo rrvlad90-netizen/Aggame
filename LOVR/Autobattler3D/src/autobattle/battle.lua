@@ -223,6 +223,12 @@ function Battle.new(
       })
   end
 
+if self.buildingSystem and self.map.rallyAltars then
+    for _, squad in ipairs(self.squads) do
+      self.buildingSystem:rallySquad(squad)
+    end
+  end
+
   return self
 end
 
@@ -1251,6 +1257,92 @@ function Battle:checkWinner()
   end
 end
 
+-- Раздаёт вражеским отрядам цели и обновляет точки преследования.
+function Battle:updateTacticalPursuit(dt)
+  self.tacticalPursuitTimer = (self.tacticalPursuitTimer or 0) - dt
+
+  if self.tacticalPursuitTimer > 0 then
+    return
+  end
+
+  self.tacticalPursuitTimer = 0.5
+
+  local targets = {}
+  local targetBySquad = {}
+  local enemies = {}
+
+  for _, squad in ipairs(self.squads) do
+    if squad.team == 'allies' then
+      local x, z, count = 0, 0, 0
+
+      for _, unit in ipairs(squad.units) do
+        if unit:isTargetable() then
+          x = x + unit.x
+          z = z + unit.z
+          count = count + 1
+        end
+      end
+
+      if count > 0 then
+        local target = {
+          squad = squad,
+          x = x / count,
+          z = z / count,
+          assigned = 0
+        }
+
+        targets[#targets + 1] = target
+        targetBySquad[squad] = target
+      end
+    elseif squad.team == 'enemies' and not squad:isDefeated() then
+      enemies[#enemies + 1] = squad
+    end
+  end
+
+  if #targets == 0 then
+    return
+  end
+
+  -- Сначала учитываем цели, которые ещё живы.
+  for _, squad in ipairs(enemies) do
+    local target = targetBySquad[squad.tacticalTarget]
+
+    if target then
+      target.assigned = target.assigned + 1
+    end
+  end
+
+  for _, squad in ipairs(enemies) do
+    local target = targetBySquad[squad.tacticalTarget]
+    local targetChanged = not target
+
+    if targetChanged then
+      target = targets[1]
+
+      for index = 2, #targets do
+        local candidate = targets[index]
+
+        if candidate.assigned < target.assigned then
+          target = candidate
+        end
+      end
+
+      squad.tacticalTarget = target.squad
+      target.assigned = target.assigned + 1
+    end
+
+    local dx = target.x - (squad.tacticalTargetX or target.x)
+    local dz = target.z - (squad.tacticalTargetZ or target.z)
+
+    if targetChanged or dx * dx + dz * dz >= 9 then
+      squad:moveToPoint(target.x, target.z)
+      squad.tacticalTargetX = target.x
+      squad.tacticalTargetZ = target.z
+    end
+  end
+end
+
+
 -- Выполняет фиксированный шаг.
 function Battle:update(dt)
   if self.winner then
@@ -1274,6 +1366,10 @@ function Battle:update(dt)
 
   if self.enemyAI then
     self.enemyAI:update(dt)
+  end
+
+  if self.map.tacticalPursuit then
+    self:updateTacticalPursuit(dt)
   end
 
   for _, squad in ipairs(

@@ -1482,6 +1482,12 @@ function Game:issueSelectedMoveCommand(
     return false
   end
 
+local laneHalfWidth = self.battle.map.laneHalfWidth
+
+  if laneHalfWidth and math.abs(worldX) > laneHalfWidth then
+    return false
+  end
+
   self:addMoveMarker(
     worldX,
     worldZ

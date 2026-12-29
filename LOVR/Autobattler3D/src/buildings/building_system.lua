@@ -562,6 +562,47 @@ function BuildingSystem:
 end
 
 
+-- Отправляет отряд на свободное место перед алтарём своей стороны.
+function BuildingSystem:rallySquad(squad)
+  local rallyAltars = self.battle.map.rallyAltars
+  local altarId = rallyAltars and rallyAltars[squad.team]
+  local altar = altarId and self:getBuilding(altarId)
+
+  if not altar or altar.removed then
+    return false
+  end
+
+  local occupied = {}
+
+  for _, other in ipairs(self.battle.squads) do
+    if other.team == squad.team
+      and other.rallySlot
+      and not other:isDefeated()
+    then
+      occupied[other.rallySlot] = true
+    end
+  end
+
+  local slot = 1
+
+  while occupied[slot] do
+    slot = slot + 1
+  end
+
+  local column = (slot - 1) % 5
+  local row = math.floor((slot - 1) / 5)
+  local forward = squad.team == 'allies' and -1 or 1
+  local x = altar.x + (column - 2) * 15
+  local z = altar.z + forward * (22 + math.min(row, 2) * 18)
+
+  if not squad:moveToPoint(x, z) then
+    return false
+  end
+
+  squad.rallySlot = slot
+  return true
+end
+
 -- Создаёт нанятый отряд.
 function BuildingSystem:spawnSquad(
   building,
@@ -589,12 +630,12 @@ function BuildingSystem:spawnSquad(
     and 'player'
     or 'enemy'
 
-  -- false означает: отряд ждёт сбора армии.
+  local rallyAltars = self.battle.map.rallyAltars
+  local rallyAtAltar = rallyAltars and rallyAltars[building.team]
   local defaultRoute = nil
 
-  if routeId ~= false then
-    defaultRoute =
-      routeId or building.routeId
+  if not rallyAtAltar and routeId ~= false then
+    defaultRoute = routeId or building.routeId
   end
 
   local squad =
@@ -617,6 +658,14 @@ function BuildingSystem:spawnSquad(
       definition,
       routeTeam
     )
+
+if rallyAtAltar and self:rallySquad(squad) then
+    if building.team == 'enemies' then
+      squad.aiWaitingForAttack = true
+    end
+
+    return true
+  end
 
   if routeId == false then
     squad.aiWaitingForAttack = true
