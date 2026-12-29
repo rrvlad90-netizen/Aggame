@@ -307,6 +307,11 @@ function Unit:setAnimation(name)
   if not name then
     return
   end
+  
+  -- Возобновление движения отменяет запланированный переход в стойку.
+  if name ~= 'idle' then
+    self.idleAfterMoveFrame = nil
+  end
 
   if name == 'idle' then
     local battleAnimations =
@@ -908,6 +913,7 @@ end
 
 -- Начинает ближнюю атаку.
 function Unit:startMeleeAttack(target)
+self.idleAfterMoveFrame = nil
   local attacks =
     self.entity.definition
       .battleAnimations.attacks
@@ -944,6 +950,7 @@ end
 
 -- Начинает дальнюю атаку.
 function Unit:startRangedAttack(target)
+self.idleAfterMoveFrame = nil
   self.target = target
   self.attackKind = 'ranged'
   self.attackPhase = 'start'
@@ -1249,6 +1256,41 @@ function Unit:updateAttack(dt)
   end
 end
 
+-- Оставляет четыре кадра бега после остановки, затем включает стойку.
+function Unit:updateStoppedAnimation(dt)
+  local entity = self.entity
+  local battleAnimations = entity.definition.battleAnimations
+  local moveName = battleAnimations.forward
+  local idleName = battleAnimations.idle or 'idle'
+  local animation = entity.definition.animations[moveName]
+  local fps = animation and animation.fps
+
+  if entity.animationName == moveName
+    and moveName ~= idleName
+    and fps and fps > 0
+    and entity.animationSpeed > 0
+  then
+    local frame = math.floor(entity.animationTime * fps)
+
+    -- Текущий кадр уже идёт. Стойка начинается после четырёх следующих.
+    self.idleAfterMoveFrame = self.idleAfterMoveFrame or (frame + 5)
+
+    entity:update(dt)
+
+    if math.floor(entity.animationTime * fps) < self.idleAfterMoveFrame then
+      return
+    end
+
+    self.idleAfterMoveFrame = nil
+    self:setAnimation('idle')
+    return
+  end
+
+  self.idleAfterMoveFrame = nil
+  self:setAnimation('idle')
+  entity:update(dt)
+end
+
 -- Ожидает освобождения пути.
 function Unit:waitForPath(dt)
   self.blockedTime =
@@ -1262,8 +1304,7 @@ function Unit:waitForPath(dt)
   end
 
   self.state = 'idle'
-  self:setAnimation('idle')
-  self.entity:update(dt)
+	self:updateStoppedAnimation(dt)
 end
 
 
@@ -1282,8 +1323,7 @@ function Unit:waitForRangedAttack(
     )
   end
 
-  self:setAnimation('idle')
-  self.entity:update(dt)
+self:updateStoppedAnimation(dt)
 end
 
 
@@ -1443,8 +1483,7 @@ function Unit:updateRouteMovement(dt)
 
   if not directionX then
     self.state = 'idle'
-    self:setAnimation('idle')
-    self.entity:update(dt)
+	self:updateStoppedAnimation(dt)
     return
   end
 
@@ -1631,6 +1670,7 @@ end
 
 -- Запускает смерть бойца.
 function Unit:startDeath(context)
+self.idleAfterMoveFrame = nil
   self.combatAlive = false
 
   -- Мёртвый юнит больше никогда

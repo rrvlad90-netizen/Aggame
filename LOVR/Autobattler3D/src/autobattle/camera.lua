@@ -174,20 +174,25 @@ function Camera:update(dt)
   local yawDirection = 0
   local pitchDirection = 0
 
+-- Вперёд и назад можно двигаться стрелками или клавишами W и S.
   local up =
     lovr.system.isKeyDown('up')
+    or lovr.system.isKeyDown('w')
     or self.interfaceControls.up
 
   local down =
     lovr.system.isKeyDown('down')
+    or lovr.system.isKeyDown('s')
     or self.interfaceControls.down
 
   local left =
     lovr.system.isKeyDown('left')
+	or lovr.system.isKeyDown('a')
     or self.interfaceControls.left
 
   local right =
     lovr.system.isKeyDown('right')
+	or lovr.system.isKeyDown('d')
     or self.interfaceControls.right
 
   if up then
@@ -226,13 +231,13 @@ function Camera:update(dt)
       pitchDirection - 1
   end
 
-  if lovr.system.isKeyDown('a') then
-    sideways = sideways - 1
-  end
+--  if lovr.system.isKeyDown('a') then
+--   sideways = sideways - 1
+-- end
 
-  if lovr.system.isKeyDown('d') then
-    sideways = sideways + 1
-  end
+--if lovr.system.isKeyDown('d') then
+--   sideways = sideways + 1
+-- end
 
   local rotationSpeed =
     self.config.rotationSpeed

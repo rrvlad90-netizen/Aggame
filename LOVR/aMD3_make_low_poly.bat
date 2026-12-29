@@ -1,1 +1,0 @@
-lovr --console MD3_make_low_poly

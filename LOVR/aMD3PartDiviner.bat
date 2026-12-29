@@ -1,1 +1,0 @@
-lovr --console MD3PartDiviner
